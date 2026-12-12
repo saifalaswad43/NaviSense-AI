@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg: #070b18;
+      --card: rgba(17, 25, 51, 0.85);
+      --border: rgba(148, 163, 184, 0.2);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --pink: #f43f5e;
+      --pink2: #ec4899;
+      --green: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: transparent;
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow: hidden;
+    }
+    body.light {
+      --bg: #f1f5f9;
+      --card: rgba(255, 255, 255, 0.92);
+      --border: rgba(15, 23, 42, 0.14);
+      --text: #0f172a;
+      --muted: #475569;
+    }
+    .stage-wrap {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+      width: 100%;
+    }
+    .video-box {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      max-height: 350px;
+      background: #050814;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+    video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: none;
+    }
+    video.mirrored {
+      transform: scaleX(-1);
+    }
+    .placeholder {
+      text-align: center;
+      padding: 20px;
+      max-width: 360px;
+    }
+    .placeholder .ico { font-size: 32px; margin-bottom: 8px; }
+    .placeholder h3 { font-size: 15px; font-weight: 600; margin-bottom: 6px; color: #f1f5f9; }
+    .placeholder p { font-size: 12.5px; color: #94a3b8; line-height: 1.5; margin-bottom: 14px; }
+
+    .hud-top {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: rgba(8, 13, 27, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      color: #f1f5f9;
+      backdrop-filter: blur(8px);
+    }
+    .dot {
+      width: 8px; height: 8px; border-radius: 50%; background: var(--green);
+    }
+    .dot.recording {
+      background: var(--pink);
+      box-shadow: 0 0 10px var(--pink);
+      animation: pulse 0.9s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .meter-wrap {
+      width: 72px; height: 8px; border-radius: 999px;
+      background: rgba(148, 163, 184, 0.2); overflow: hidden;
+    }
+    .meter-fill {
+      height: 100%; width: 0%; background: linear-gradient(90deg, var(--green), var(--pink));
+      transition: width 70ms linear;
+    }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--card);
+      border-top: 1px solid var(--border);
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: opacity 0.15s ease, transform 0.12s ease;
+    }
+    .btn:hover:not(:disabled) { opacity: 0.9; transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--pink), var(--pink2));
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 4px 14px rgba(244, 63, 94, 0.28);
+    }
+    .btn-active {
+      border-color: rgba(16, 185, 129, 0.5);
+      background: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+    }
+    .quick-row {
+      display: flex;
+      gap: 6px;
+      padding: 0 12px 10px 12px;
+      background: var(--card);
+    }
+    .quick-input {
+      flex: 1;
+      background: rgba(8, 13, 27, 0.55);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 12px;
+      color: var(--text);
+      font-size: 12.5px;
+      outline: none;
+    }
+    body.light .quick-input { background: #ffffff; }
+    .err-msg {
+      padding: 6px 12px;
+      font-size: 12px;
+      color: #fb7185;
+      background: rgba(244, 63, 94, 0.1);
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage-wrap" id="wrap">
+    <div class="video-box">
+      <video id="video" autoplay playsinline muted class="mirrored"></video>
+      <div class="placeholder" id="placeholder">
+        <div class="ico">🎥</div>
+        <h3 id="phTitle">Live Camera is Off</h3>
+        <p id="phDesc">Click Start Camera once, then speak naturally — the current frame is captured automatically when you finish your question.</p>
+        <button class="btn btn-primary" id="btnStartHero">▶ Start Live Camera</button>
+      </div>
+      <div class="hud-top" id="hudTop" aria-live="polite">
+        <div class="badge">
+          <span class="dot" id="statusDot"></span>
+          <span id="statusText">LIVE · Listening</span>
+        </div>
+        <div class="badge">
+          <span>🎙️</span>
+          <div class="meter-wrap"><div class="meter-fill" id="meterFill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="err-msg" id="errMsg"></div>
+
+    <div class="toolbar">
+      <button class="btn btn-primary" id="btnToggleCam">▶ Start</button>
+      <button class="btn btn-active" id="btnAutoListen" disabled>🎙️ Auto-Listen: ON</button>
+      <button class="btn" id="btnManualAsk" disabled>● Ask Now</button>
+      <button class="btn" id="btnFlip" disabled>🔄 Flip</button>
+      <button class="btn" id="btnMirror" disabled>🪞 Mirror</button>
+    </div>
+
+    <div class="quick-row">
+      <input class="quick-input" id="txtAsk" type="text" placeholder="Or type a question while camera is live..." disabled />
+      <button class="btn btn-primary" id="btnSendText" disabled>Ask Live</button>
+    </div>
+  </div>
+
+  <canvas id="canvas" style="display:none;"></canvas>
+
+  <script>
+    const sendMsg = (type, extra = {}) => {
+      window.parent.postMessage({ isStreamlitMessage: true, type, ...extra }, "*");
+    };
+    const setHeight = () => {
+      const h = document.getElementById("wrap").getBoundingClientRect().height + 6;
+      sendMsg("streamlit:setFrameHeight", { height: Math.ceil(h) });
+    };
+
+    const video = document.getElementById("video");
+    const canvas = document.getElementById("canvas");
+    const placeholder = document.getElementById("placeholder");
+    const hudTop = document.getElementById("hudTop");
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const meterFill = document.getElementById("meterFill");
+    const errMsg = document.getElementById("errMsg");
+
+    const btnStartHero = document.getElementById("btnStartHero");
+    const btnToggleCam = document.getElementById("btnToggleCam");
+    const btnAutoListen = document.getElementById("btnAutoListen");
+    const btnManualAsk = document.getElementById("btnManualAsk");
+    const btnFlip = document.getElementById("btnFlip");
+    const btnMirror = document.getElementById("btnMirror");
+    const txtAsk = document.getElementById("txtAsk");
+    const btnSendText = document.getElementById("btnSendText");
+
+    let isAr = true;
+    let stream = null;
+    let facingMode = "environment";
+    let mirrored = true;
+    let autoListen = true;
+    let audioCtx = null;
+    let analyser = null;
+    let rafId = null;
+    let recorder = null;
+    let chunks = [];
+    let isRecordingSpeech = false;
+    let manualModeRecording = false;
+    let speechStart = 0;
+    let lastVoice = 0;
+    let noiseSamples = [];
+    let threshold = 0.032;
+    let eventCounter = 0;
+    let cooldownUntil = 0;
+
+    function playTone(freq, durationMs = 90, gainVal = 0.08) {
+      try {
+        const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.value = freq;
+        gain.gain.value = gainVal;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => {
+          osc.stop();
+          if (!audioCtx) ctx.close().catch(() => {});
+        }, durationMs);
+      } catch (_) {}
+    }
+
+    function applyLabels() {
+      document.body.dir = isAr ? "rtl" : "ltr";
+      document.getElementById("phTitle").textContent = isAr ? "الكاميرا الحية متوقفة" : "Live Camera is Off";
+      document.getElementById("phDesc").textContent = isAr
+        ? "اضغط بدء الكاميرا مرة واحدة، وبعدها اسأل بصوتك مباشرة وسيتم التقاط الفريم الحالي والإجابة تلقائياً."
+        : "Click Start Camera once, then speak naturally — the current frame is captured automatically when you finish.";
+      btnStartHero.textContent = isAr ? "▶ تشغيل الكاميرا والمايك" : "▶ Start Live Camera";
+      btnToggleCam.textContent = stream
+        ? (isAr ? "⏹ إيقاف" : "⏹ Stop")
+        : (isAr ? "▶ تشغيل" : "▶ Start");
+      btnAutoListen.textContent = autoListen
+        ? (isAr ? "🎙️ استماع تلقائي: شغال" : "🎙️ Auto-Listen: ON")
+        : (isAr ? "🎙️ استماع تلقائي: متوقف" : "🎙️ Auto-Listen: OFF");
+      btnManualAsk.textContent = manualModeRecording
+        ? (isAr ? "⏹ أرسل السؤال" : "⏹ Send Question")
+        : (isAr ? "● اسأل الآن" : "● Ask Now");
+      btnFlip.textContent = isAr ? "🔄 قلب الكاميرا" : "🔄 Flip";
+      btnMirror.textContent = isAr ? "🪞 مرآة" : "🪞 Mirror";
+      txtAsk.placeholder = isAr ? "أو اكتب سؤالاً أثناء فتح الكاميرا..." : "Or type a question while camera is live...";
+      btnSendText.textContent = isAr ? "اسأل الآن" : "Ask Live";
+      setHeight();
+    }
+
+    function showError(msg) {
+      if (!msg) {
+        errMsg.style.display = "none";
+      } else {
+        errMsg.textContent = msg;
+        errMsg.style.display = "block";
+      }
+      setHeight();
+    }
+
+    function captureFrameBase64() {
+      const vw = video.videoWidth || 640;
+      const vh = video.videoHeight || 480;
+      const scale = Math.min(1, 960 / Math.max(vw, vh));
+      canvas.width = Math.round(vw * scale);
+      canvas.height = Math.round(vh * scale);
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+      return dataUrl.split(",")[1];
+    }
+
+    function pickMimeType() {
+      const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+      for (const m of candidates) {
+        if (window.MediaRecorder && MediaRecorder.isTypeSupported(m)) return m;
+      }
+      return "";
+    }
+
+    function startRecording(isManual) {
+      if (!stream || (recorder && recorder.state === "recording")) return;
+      const audioTracks = stream.getAudioTracks();
+      if (!audioTracks.length) return;
+      const audioOnlyStream = new MediaStream(audioTracks);
+      const mime = pickMimeType();
+      chunks = [];
+      recorder = mime ? new MediaRecorder(audioOnlyStream, { mimeType: mime }) : new MediaRecorder(audioOnlyStream);
+      recorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) chunks.push(e.data);
+      };
+      recorder.onstop = async () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        if (blob.size < 1800) return;
+        playTone(660, 80, 0.07);
+        cooldownUntil = performance.now() + 3500;
+        const image_b64 = captureFrameBase64();
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          const b64 = String(reader.result || "").split(",")[1] || "";
+          const ext = (blob.type || "").includes("mp4") ? ".mp4" : (blob.type || "").includes("ogg") ? ".ogg" : ".webm";
+          eventCounter += 1;
+          sendMsg("streamlit:setComponentValue", {
+            value: {
+              event_id: `${Date.now()}-${eventCounter}`,
+              image_b64,
+              audio_b64: b64,
+              audio_ext: ext,
+              text: "",
+            },
+          });
+        };
+        reader.readAsDataURL(blob);
+      };
+      recorder.start(150);
+      isRecordingSpeech = true;
+      manualModeRecording = isManual;
+      statusDot.classList.add("recording");
+      statusText.textContent = isAr ? "جاري تسجيل سؤالك..." : "Recording question...";
+      applyLabels();
+    }
+
+    function stopRecording() {
+      if (recorder && recorder.state === "recording") {
+        recorder.stop();
+      }
+      isRecordingSpeech = false;
+      manualModeRecording = false;
+      statusDot.classList.remove("recording");
+      statusText.textContent = isAr ? "LIVE · جاهز للاستماع" : "LIVE · Listening";
+      applyLabels();
+    }
+
+    function startVadLoop() {
+      const buf = new Float32Array(analyser.fftSize);
+      const loop = () => {
+        if (!stream || !analyser) return;
+        analyser.getFloatTimeDomainData(buf);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / buf.length);
+        meterFill.style.width = Math.min(100, Math.round(rms * 650)) + "%";
+
+        if (noiseSamples.length < 35) {
+          noiseSamples.push(rms);
+          if (noiseSamples.length === 35) {
+            const sorted = [...noiseSamples].sort((a, b) => a - b);
+            const ambient = sorted[Math.floor(sorted.length / 2)];
+            threshold = Math.max(0.022, Math.min(0.11, ambient * 2.8));
+          }
+        } else if (autoListen && !manualModeRecording) {
+          const now = performance.now();
+          if (now < cooldownUntil) {
+            rafId = requestAnimationFrame(loop);
+            return;
+          }
+          if (!isRecordingSpeech) {
+            if (rms >= threshold) {
+              speechStart = now;
+              lastVoice = now;
+              startRecording(false);
+            }
+          } else {
+            if (rms >= threshold) lastVoice = now;
+            if (now - lastVoice > 1150 || now - speechStart > 12000) {
+              stopRecording();
+            }
+          }
+        }
+        rafId = requestAnimationFrame(loop);
+      };
+      rafId = requestAnimationFrame(loop);
+    }
+
+    async function startCamera() {
+      showError("");
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: { echoCancellation: true, noiseSuppression: true },
+        });
+        video.srcObject = stream;
+        await video.play();
+        video.style.display = "block";
+        placeholder.style.display = "none";
+        hudTop.style.display = "flex";
+        video.classList.toggle("mirrored", mirrored);
+
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaStreamSource(stream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024;
+        src.connect(analyser);
+        noiseSamples = [];
+        startVadLoop();
+
+        [btnAutoListen, btnManualAsk, btnFlip, btnMirror, txtAsk, btnSendText].forEach((el) => (el.disabled = false));
+        playTone(520, 90, 0.07);
+        setTimeout(() => playTone(780, 110, 0.07), 100);
+        applyLabels();
+      } catch (err) {
+        showError((isAr ? "تعذر فتح الكاميرا/المايك: " : "Camera/Mic error: ") + err.message);
+        stopCamera();
+      }
+    }
+
+    function stopCamera() {
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = null;
+      if (recorder && recorder.state === "recording") recorder.stop();
+      if (audioCtx) audioCtx.close().catch(() => {});
+      audioCtx = null;
+      analyser = null;
+      if (stream) stream.getTracks().forEach((t) => t.stop());
+      stream = null;
+      video.srcObject = null;
+      video.style.display = "none";
+      placeholder.style.display = "block";
+      hudTop.style.display = "none";
+      isRecordingSpeech = false;
+      manualModeRecording = false;
+      [btnAutoListen, btnManualAsk, btnFlip, btnMirror, txtAsk, btnSendText].forEach((el) => (el.disabled = true));
+      applyLabels();
+    }
+
+    btnStartHero.onclick = startCamera;
+    btnToggleCam.onclick = () => (stream ? stopCamera() : startCamera());
+    btnAutoListen.onclick = () => {
+      autoListen = !autoListen;
+      btnAutoListen.classList.toggle("btn-active", autoListen);
+      applyLabels();
+    };
+    btnManualAsk.onclick = () => {
+      if (manualModeRecording || isRecordingSpeech) stopRecording();
+      else startRecording(true);
+    };
+    btnMirror.onclick = () => {
+      mirrored = !mirrored;
+      video.classList.toggle("mirrored", mirrored);
+    };
+    btnFlip.onclick = async () => {
+      facingMode = facingMode === "environment" ? "user" : "environment";
+      if (stream) {
+        stopCamera();
+        await startCamera();
+      }
+    };
+
+    function sendTextLive() {
+      const q = txtAsk.value.trim();
+      if (!q || !stream) return;
+      const image_b64 = captureFrameBase64();
+      eventCounter += 1;
+      txtAsk.value = "";
+      sendMsg("streamlit:setComponentValue", {
+        value: {
+          event_id: `${Date.now()}-${eventCounter}`,
+          image_b64,
+          audio_b64: "",
+          audio_ext: "",
+          text: q,
+        },
+      });
+    }
+    btnSendText.onclick = sendTextLive;
+    txtAsk.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") sendTextLive();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.code === "Space" && document.activeElement !== txtAsk && stream) {
+        e.preventDefault();
+        if (manualModeRecording || isRecordingSpeech) stopRecording();
+        else startRecording(true);
+      }
+    });
+
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "streamlit:render") {
+        const args = event.data.args || {};
+        isAr = args.is_ar !== false;
+        document.body.classList.toggle("light", args.dark_mode === false);
+        applyLabels();
+      }
+    });
+
+    sendMsg("streamlit:componentReady", { apiVersion: 1 });
+    applyLabels();
+  </script>
+</body>
+</html>
