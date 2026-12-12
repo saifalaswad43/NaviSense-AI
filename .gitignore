@@ -1,0 +1,16 @@
+# Secrets & local environment
+.env
+.streamlit/secrets.toml
+
+# Virtual environments & Python caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Generated runtime artifacts & downloaded weights
+outputs/
+reports/
+*.pt
